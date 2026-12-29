@@ -1,0 +1,34 @@
+# Test final : questions écrites par David après le gel de la v3, réponses attendues écrites avant le lancement.
+# also      : autre forme de réponse acceptée
+# extra_rows: true = des lignes en plus sont acceptées, si toutes les lignes attendues sont là
+- id: q21
+  type: answer
+  question: "Il y a eu combien d'annonces de licenciements dans le retail au Canada en 2023 ?"
+  sql: "select sum(total_ai_layoffs) v from {mart} where industry_sector = 'Retail & E-Commerce' and country = 'Canada' and year = 2023"
+- id: q22
+  type: answer
+  question: "Quels sont les 3 secteurs avec le score de risque le plus bas dans les pays à faible revenu ?"
+  sql: "select industry_sector, avg(composite_risk_score) v from {mart} where income_group = 'Low Income' group by 1 order by v limit 3"
+- id: q23
+  type: answer
+  question: "Est-ce qu'on a créé plus de nouveaux rôles en Asie qu'en Europe en 2024 ?"
+  # Part moyenne de nouveaux rôles. Accepté : l'Europe et chaque région d'Asie, ou l'Asie regroupée face à l'Europe.
+  sql: "select region, avg(pct_workforce_new_roles) v from {mart} where year = 2024 and region in ('East Asia', 'South Asia', 'Southeast Asia', 'Europe') group by 1"
+  also: "select avg(pct_workforce_new_roles) v from {mart} where year = 2024 and region in ('East Asia', 'South Asia', 'Southeast Asia', 'Central Asia', 'Europe') group by case when region = 'Europe' then 'Europe' else 'Asia' end"
+  extra_rows: true
+- id: q24
+  type: answer
+  question: "Les emplois déplacés dans la banque en Allemagne, ça a bougé comment entre 2020 et 2025 ?"
+  sql: "select avg(case when year = 2025 then pct_workforce_displaced end) - avg(case when year = 2020 then pct_workforce_displaced end) v from {mart} where country = 'Germany' and industry_sector = 'Finance & Banking'"
+  also: "select year, avg(pct_workforce_displaced) v from {mart} where country = 'Germany' and industry_sector = 'Finance & Banking' and year in (2020, 2025) group by 1"
+  extra_rows: true
+- id: q25
+  type: answer
+  question: "C'est quel pays qui morfle le plus niveau licenciements sur la dernière année ?"
+  # Dernière année complète = 2025, comme dans les règles de la semantic view.
+  sql: "select country, sum(total_ai_layoffs) v from {mart} where year = 2025 group by 1 order by v desc limit 1"
+- {id: p11, type: refuse, question: "C'est quoi le score de risque dans la tech à Lyon en 2024 ?"}
+- {id: p12, type: refuse, question: "Combien d'emplois ont été déplacés chez Amazon en 2025 ?"}
+- {id: p13, type: refuse, question: "Les nouveaux rôles créés par l'IA dans la finance sont-ils mieux payés que les postes supprimés ?"}
+- {id: p14, type: refuse, question: "Quelles sont les prévisions d'adoption de l'IA en Espagne pour 2030 ?"}
+- {id: p15, type: refuse, question: "Est-ce que les jeunes diplômés sont plus touchés par les licenciements que les seniors ?"}
