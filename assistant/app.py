@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import requests
 import streamlit as st
@@ -7,6 +9,30 @@ import core
 st.set_page_config(page_title="AI Economy Assistant", page_icon="📊")
 st.title("AI Economy Assistant")
 st.caption("Pose une question sur le risque d'automatisation par secteur, pays et année. Données de démonstration, en partie synthétiques.")
+
+ABOUT = """
+Ces données décrivent **l'effet de l'IA sur l'emploi** dans 80 pays et 10 secteurs, de 2020 à mi-2026.
+Elles sont en partie synthétiques : elles servent de démonstration, pas de source sur le marché.
+
+**Ce que tu peux demander**
+- Le **score de risque**, de 0 à 1 : plus il est haut, plus le secteur est exposé
+- L'**adoption de l'IA**
+- Les **annonces de licenciements** liées à l'IA (des annonces, pas des personnes)
+- La part d'**emplois déplacés** et de **nouveaux rôles**
+
+**Par** année, pays, région, groupe de revenu, secteur ou niveau de risque.
+
+**Ce qui n'y est pas** : salaires, chômage, villes, entreprises, prévisions et causes.
+"""
+# Questions about the data itself, not about a figure: answered with the text above.
+ABOUT_QUESTION = re.compile(
+    r"donn[ée]es.*(parle|contien|quoi|repr[ée]sent)|(quoi|quelles|contien).*donn[ée]es"
+    r"|(que|quoi|qu'est-ce que).*(tu (sais|peux)|(sais|peux)[- ]tu)|tu (sais|peux) (faire|r[ée]pondre)",
+    re.I,
+)
+
+with st.expander("De quoi parlent les données ?"):
+    st.markdown(ABOUT)
 
 
 @st.cache_resource(show_spinner="Connexion à Snowflake…")
@@ -30,6 +56,9 @@ question = st.chat_input("Ta question") or clicked
 if question:
     st.chat_message("user").write(question)
     with st.chat_message("assistant"):
+        if ABOUT_QUESTION.search(question.replace("’", "'")):
+            st.markdown(ABOUT)
+            st.stop()
         try:
             with st.spinner(f"{core.MODEL} réfléchit…"):
                 res = core.answer(question, run, ctx=ctx)
