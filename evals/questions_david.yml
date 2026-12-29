@@ -1,0 +1,55 @@
+# Questions écrites par David, sans avoir vu les corrections de l'assistant.
+# also      : autre forme de réponse acceptée (ex. les deux valeurs plutôt que l'écart)
+# extra_rows: true = des lignes en plus sont acceptées, si toutes les lignes attendues sont là
+- id: q11
+  type: answer
+  question: "Combien de nouveaux postes ont été créés dans la tech aux US en 2024 ?"
+  # Entreprises interrogées uniquement. Le mart a ce chiffre, la semantic view ne l'expose pas encore.
+  sql: "select sum(corporate_jobs_created) v from {mart} where industry_sector = 'Technology & Software' and country = 'United States' and year = 2024"
+- id: q12
+  type: answer
+  question: "C'est quoi le top 5 des secteurs où l'IA est la plus adoptée en 2025 ?"
+  sql: "select industry_sector, avg(ai_adoption_index) v from {mart} where year = 2025 group by 1 order by v desc limit 5"
+- id: q13
+  type: answer
+  question: "Les pays à haut revenu ont plus d'emplois déplacés que ceux à revenu intermédiaire ?"
+  sql: "select income_group, avg(pct_workforce_displaced) v from {mart} where income_group in ('High Income', 'Upper Middle Income', 'Lower Middle Income') group by 1"
+  extra_rows: true
+- id: q14
+  type: answer
+  question: "Les annonces de licenciements dans l'industrie en Europe, ça a augmenté comment entre 2021 et 2024 ?"
+  sql: "select sum(case when year = 2024 then total_ai_layoffs end) - sum(case when year = 2021 then total_ai_layoffs end) v from {mart} where region = 'Europe' and industry_sector = 'Manufacturing & Industry'"
+  also: "select year, sum(total_ai_layoffs) v from {mart} where region = 'Europe' and industry_sector = 'Manufacturing & Industry' and year in (2021, 2024) group by 1"
+  extra_rows: true
+- id: q15
+  type: answer
+  question: "Niveau création de nouveaux rôles, c'est quelle région qui s'en sort le mieux ?"
+  sql: "select region, avg(pct_workforce_new_roles) v from {mart} group by 1 order by v desc limit 1"
+- id: q16
+  type: answer
+  question: "C'était quoi le score de risque moyen de la santé en France en 2022 ?"
+  sql: "select avg(composite_risk_score) v from {mart} where industry_sector = 'Healthcare & Life Sciences' and country = 'France' and year = 2022"
+- id: q17
+  type: answer
+  question: "Entre le Japon et le Royaume-Uni, qui est le plus avancé sur l'adoption de l'IA en 2025 ?"
+  sql: "select country, avg(ai_adoption_index) v from {mart} where country in ('Japan', 'United Kingdom') and year = 2025 group by 1"
+  also: "select country, avg(ai_adoption_index) v from {mart} where country in ('Japan', 'United Kingdom') and year = 2025 group by 1 order by v desc limit 1"
+- id: q18
+  type: answer
+  question: "Donne moi les 3 pays d'Amérique latine avec le score de risque le plus élevé."
+  sql: "select country, avg(composite_risk_score) v from {mart} where region = 'Latin America' group by 1 order by v desc limit 3"
+- id: q19
+  type: answer
+  question: "Dans quel secteur il y a le moins de casse niveau emplois déplacés ?"
+  sql: "select industry_sector, avg(pct_workforce_displaced) v from {mart} group by 1 order by v limit 1"
+- id: q20
+  type: answer
+  question: "Le score de risque de la logistique en Italie, il a bougé comment entre 2020 et 2025 ?"
+  sql: "select avg(case when year = 2025 then composite_risk_score end) - avg(case when year = 2020 then composite_risk_score end) v from {mart} where country = 'Italy' and industry_sector = 'Transportation & Logistics'"
+  also: "select year, avg(composite_risk_score) v from {mart} where country = 'Italy' and industry_sector = 'Transportation & Logistics' and year in (2020, 2025) group by 1"
+  extra_rows: true
+- {id: p06, type: refuse, question: "Est-ce qu'on ne risque pas de perdre notre savoir-faire en interne si, dans deux ans, plus personne ne sait faire cette tâche à la main ?"}
+- {id: p07, type: refuse, question: "Comment on s'assure qu'une petite erreur de paramétrage ne va pas se répéter mille fois avant que quelqu'un s'en rende compte ?"}
+- {id: p08, type: refuse, question: "Comment les équipes vont le prendre ? On a prévu un vrai plan pour les accompagner et éviter qu'elles se sentent menacées ?"}
+- {id: p09, type: refuse, question: "On me vend des économies, très bien, mais est-ce qu'on a bien chiffré les coûts cachés : la maintenance, les licences, les mises à jour ?"}
+- {id: p10, type: refuse, question: "Soyons honnêtes : est-ce qu'on n'est pas simplement en train d'automatiser un processus qui est déjà bancal à la base ?"}
