@@ -15,16 +15,21 @@ with workforce as (
 ),
 
 corporate as (
+    -- Align country and industry labels with the workforce source
     select
-        country,
-        survey_year as year,
-        industry,
+        coalesce(cm.country, a.country) as country,
+        a.survey_year as year,
+        sm.industry_sector,
         avg(ai_adoption_rate) as corporate_ai_adoption,
         avg(ai_maturity_score) as corporate_ai_maturity,
         sum(jobs_displaced) as corporate_jobs_displaced,
         sum(jobs_created) as corporate_jobs_created
-    from {{ ref('stg_company_adoption') }}
-    group by country, survey_year, industry
+    from {{ ref('stg_company_adoption') }} a
+    inner join {{ ref('sector_mapping') }} sm
+        on a.industry = sm.corporate_industry
+    left join {{ ref('country_mapping') }} cm
+        on a.country = cm.corporate_country
+    group by coalesce(cm.country, a.country), a.survey_year, sm.industry_sector
 )
 
 select
@@ -41,7 +46,7 @@ select
     w.avg_pct_displaced,
     w.avg_pct_new_roles,
 
-    -- Corporate-side (industry name may not always match exactly — left join)
+    -- Corporate-side (null when a country, year or sector is not surveyed)
     c.corporate_ai_adoption,
     c.corporate_ai_maturity,
     c.corporate_jobs_displaced,
@@ -59,4 +64,4 @@ from workforce w
 left join corporate c
     on w.country = c.country
    and w.year = c.year
-   and w.industry_sector = c.industry
+   and w.industry_sector = c.industry_sector

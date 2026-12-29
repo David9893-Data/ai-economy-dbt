@@ -16,7 +16,7 @@ select
     round(avg_pct_displaced * 100, 2) as pct_workforce_displaced,
     round(avg_pct_new_roles * 100, 2) as pct_workforce_new_roles,
 
-    -- Corporate side (may be null where industry names don't match)
+    -- Corporate side (null when a country, year or sector is not surveyed)
     round(corporate_ai_adoption, 2) as corporate_ai_adoption_rate,
     round(corporate_ai_maturity, 2) as corporate_ai_maturity_score,
     corporate_jobs_displaced,
@@ -25,11 +25,11 @@ select
     -- Composite risk score (already computed in intermediate)
     composite_risk_score,
 
-    -- Risk tier
+    -- Risk tier: fixed thresholds calibrated on the 2020-2026 score distribution
     case
-        when composite_risk_score >= 0.7 then '01_critical'
-        when composite_risk_score >= 0.5 then '02_high'
-        when composite_risk_score >= 0.3 then '03_moderate'
+        when composite_risk_score >= 0.87 then '01_critical'
+        when composite_risk_score >= 0.80 then '02_high'
+        when composite_risk_score >= 0.65 then '03_moderate'
         else '04_low'
     end as risk_tier
 

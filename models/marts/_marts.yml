@@ -2,7 +2,11 @@ version: 2
 
 models:
   - name: mart_corporate_impact
-    description: "ROI and workforce impact of AI adoption at industry × country × year level"
+    description: "ROI and workforce impact of AI adoption at industry × country × company size × year level"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, country, industry, company_size]
     columns:
       - name: year
         data_tests:
@@ -53,7 +57,11 @@ models:
                 values: ['Low', 'Medium', 'High']
 
   - name: mart_sector_risk
-    description: "Sector-level automation risk by country × year"
+    description: "Sector-level automation risk by country × year. 2026 covers Q1-Q2 only"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, country, industry_sector]
     columns:
       - name: country
         data_tests:

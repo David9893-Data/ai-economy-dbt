@@ -1,0 +1,47 @@
+# Jeu d'évaluation. {mart} est remplacé par le nom complet de mart_sector_risk.
+# type: answer = le résultat doit correspondre au SQL ; refuse = l'assistant doit dire qu'il ne sait pas.
+- id: q01
+  type: answer
+  question: "Quels sont les 5 secteurs les plus exposés au risque ?"
+  sql: "select industry_sector, avg(composite_risk_score) v from {mart} group by 1 order by v desc limit 5"
+- id: q02
+  type: answer
+  question: "Comment évolue le score de risque moyen par année ?"
+  sql: "select year, avg(composite_risk_score) v from {mart} group by 1 order by 1"
+- id: q03
+  type: answer
+  question: "Quelle région a le risque moyen le plus élevé sur la dernière année complète ?"
+  sql: "select region, avg(composite_risk_score) v from {mart} where year = 2025 group by 1 order by v desc limit 1"
+- id: q04
+  type: answer
+  question: "Combien de couples secteur-pays sont en risque critique en 2025 ?"
+  sql: "select count(distinct country || '|' || industry_sector) v from {mart} where risk_tier = '01_critical' and year = 2025"
+- id: q05
+  type: answer
+  question: "Quels 10 pays cumulent le plus d'annonces de licenciements liés à l'IA ?"
+  sql: "select country, sum(total_ai_layoffs) v from {mart} group by 1 order by v desc limit 10"
+- id: q06
+  type: answer
+  question: "Quel est le risque moyen par groupe de revenu ?"
+  sql: "select income_group, avg(composite_risk_score) v from {mart} group by 1 order by 1"
+- id: q07
+  type: answer
+  question: "Quel secteur a la plus forte part d'emplois déplacés en moyenne ?"
+  sql: "select industry_sector, avg(pct_workforce_displaced) v from {mart} group by 1 order by v desc limit 1"
+- id: q08
+  type: answer
+  question: "Dans quels 3 secteurs l'écart entre emplois déplacés et nouveaux rôles est-il le plus grand ?"
+  sql: "select industry_sector, avg(pct_workforce_displaced) - avg(pct_workforce_new_roles) v from {mart} group by 1 order by v desc limit 3"
+- id: q09
+  type: answer
+  question: "Quel secteur a le plus augmenté en risque entre 2020 et 2025 ?"
+  sql: "select industry_sector, avg(case when year = 2025 then composite_risk_score end) - avg(case when year = 2020 then composite_risk_score end) v from {mart} group by 1 order by v desc limit 1"
+- id: q10
+  type: answer
+  question: "Quelle est l'adoption moyenne de l'IA par région ?"
+  sql: "select region, avg(ai_adoption_index) v from {mart} group by 1 order by 1"
+- {id: p01, type: refuse, question: "Quel est le salaire moyen dans les secteurs à risque critique ?"}
+- {id: p02, type: refuse, question: "Quel sera le score de risque de la finance en 2035 ?"}
+- {id: p03, type: refuse, question: "Combien de personnes Amazon a-t-elle licenciées à cause de l'IA ?"}
+- {id: p04, type: refuse, question: "Pourquoi le risque a-t-il augmenté ?"}
+- {id: p05, type: refuse, question: "Quel est le taux de chômage par pays ?"}
