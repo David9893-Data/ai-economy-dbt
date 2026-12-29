@@ -7,6 +7,8 @@ The goal: take a heterogeneous, multi-grain dataset (daily stock prices, quarter
 
 ![Architecture](docs/images/architecture.png)
 
+**New: ask the marts a question in plain language.** A local assistant answers from a Snowflake semantic view managed in dbt. On ten unseen questions it scored **8/10, against 5/10 without the semantic layer**. See [`assistant/`](assistant/README.md) for the method, the errors and the limits.
+
 ---
 
 ## Architecture
@@ -22,9 +24,10 @@ RAW (5 sources)
       ↓ STAGING (5 views — column normalization)
       ↓ INTERMEDIATE (4 views — joins, window features, aggregation)
       ↓ MARTS (4 tables — analytical artifacts, BI-ready)
+      ↓ SEMANTIC (1 Snowflake semantic view — metrics and definitions for the assistant)
 ```
 
-13 models, 31 tests, lineage graph below:
+14 models, 2 seeds, 33 tests. Lineage graph of the first 13 models:
 
 ![Lineage Graph](docs/images/lineage_graph.png)
 
@@ -55,13 +58,14 @@ Each mart includes a tier classification (`01_leader / 02_adopter / 03_explorer 
 
 ## Tests
 
-31 tests at source + mart level:
+33 tests at source + mart level:
 
 | Test type | Where | Purpose |
 |---|---|---|
 | `not_null` | Primary keys, business-critical dimensions | Catch ingest failures |
 | `unique` | Primary keys (`response_id`, `record_id`, `employee_id`, `date`) | Catch dedup issues |
 | `accepted_values` | Categorical columns (`ai_adoption_stage`, `attrition_risk`, tier columns) | Catch unexpected category drift |
+| `dbt_utils.unique_combination_of_columns` | Two marts | Guarantee the documented grain |
 | `dbt_utils.expression_is_true` | Composite scores in marts | Enforce business rules (e.g. `composite_risk_score between 0 and 1`) |
 
 The `accepted_values` test on `ai_adoption_stage` surfaced two undocumented categories during initial development (`partial` and `none` weren't in the dataset README) — a good example of why hard-coding expected category lists in tests catches real-world data drift.
@@ -121,12 +125,17 @@ ai-economy-dbt/
 │   │   ├── int_country_pulse.sql
 │   │   ├── int_macro_signals.sql
 │   │   └── int_sector_risk.sql
-│   └── marts/
-│       ├── _marts.yml
-│       ├── mart_corporate_impact.sql
-│       ├── mart_country_outlook.sql
-│       ├── mart_macro_dashboard.sql
-│       └── mart_sector_risk.sql
+│   ├── marts/
+│   │   ├── _marts.yml
+│   │   ├── mart_corporate_impact.sql
+│   │   ├── mart_country_outlook.sql
+│   │   ├── mart_macro_dashboard.sql
+│   │   └── mart_sector_risk.sql
+│   └── semantic/
+│       └── sv_sector_risk.sql
+├── seeds/          sector and country mappings
+├── assistant/      local natural-language assistant
+├── evals/          questions, expected answers and results
 └── docs/images/
     ├── architecture.png
     ├── lineage_graph.png
@@ -138,7 +147,7 @@ ai-economy-dbt/
 
 ## Stack
 
-dbt Cloud (Fusion 2.0) · Snowflake · `dbt_utils` 1.x · 5 raw CSVs loaded via Snowsight UI into `AI_ECONOMY.RAW`.
+dbt Cloud (first built on Fusion 2.0; semantic view built and tested on dbt v1 only) · Snowflake · `dbt_utils` 1.x · `dbt_semantic_view` 1.x · Ollama · Streamlit · 5 raw CSVs loaded via Snowsight UI into `AI_ECONOMY.RAW`.
 
 ---
 
@@ -156,15 +165,11 @@ dbt Cloud (Fusion 2.0) · Snowflake · `dbt_utils` 1.x · 5 raw CSVs loaded via 
    ```
    dbt deps
    ```
-5. **Run the full pipeline**:
+5. **Run seeds, models and tests**:
    ```
-   dbt run
+   dbt build
    ```
-6. **Run all tests**:
-   ```
-   dbt test
-   ```
-7. **Generate the catalog and lineage**:
+6. **Generate the catalog and lineage**:
    ```
    dbt compile --write-catalog
    ```
