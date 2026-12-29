@@ -51,6 +51,15 @@ METRICS (
   risk.avg_pct_new_roles AS AVG(pct_workforce_new_roles)
     WITH SYNONYMS = ('part des nouveaux rôles')
     COMMENT = 'Average share of new roles created, in percent',
+  risk.net_pct_displaced AS AVG(pct_workforce_displaced) - AVG(pct_workforce_new_roles)
+    WITH SYNONYMS = ('écart entre emplois déplacés et nouveaux rôles', 'solde des emplois', 'pertes nettes')
+    COMMENT = 'Displaced share minus new roles share, in percentage points. Positive means more jobs displaced than created',
+  risk.survey_jobs_created AS SUM(corporate_jobs_created)
+    WITH SYNONYMS = ('nombre d''emplois créés', 'postes créés')
+    COMMENT = 'Number of jobs created, in surveyed companies only. Covers 2023-2026, 30 countries and 7 sectors',
+  risk.survey_jobs_displaced AS SUM(corporate_jobs_displaced)
+    WITH SYNONYMS = ('nombre d''emplois supprimés', 'postes supprimés')
+    COMMENT = 'Number of jobs displaced, in surveyed companies only. Covers 2023-2026, 30 countries and 7 sectors',
   risk.sector_country_count AS COUNT(DISTINCT country || '|' || industry_sector)
     WITH SYNONYMS = ('nombre de couples secteur-pays')
     COMMENT = 'Number of distinct sector and country pairs'
