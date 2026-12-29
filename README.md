@@ -44,7 +44,7 @@ Trade-off: more intermediate logic to maintain, but query-side simplicity for do
 
 | Mart | Grain | Question it answers |
 |---|---|---|
-| `mart_corporate_impact` | industry × country × year | What ROI are companies actually getting from AI adoption? |
+| `mart_corporate_impact` | industry × country × company size × year | What ROI are companies actually getting from AI adoption? |
 | `mart_country_outlook` | country × year | Which countries are managing the AI transition best? |
 | `mart_macro_dashboard` | daily | What macro signals accompany AI adoption waves? |
 | `mart_sector_risk` | sector × country × year | Which sectors are most exposed to automation? |
@@ -87,7 +87,7 @@ The annual country aggregates and the quarterly sector breakdowns share the `cou
 
 ### `int_sector_risk` — composite scoring
 
-A weighted score combining three signals from the workforce table, with `LEFT JOIN` to the corporate data because industry names don't always match across the two sources (acknowledged limitation, documented in the model):
+A weighted score combining three signals from the workforce table, with `LEFT JOIN` to the corporate data through seed-based sector and country mappings:
 
 ```sql
 round(
@@ -175,7 +175,8 @@ dbt Cloud (Fusion 2.0) · Snowflake · `dbt_utils` 1.x · 5 raw CSVs loaded via 
 
 - The dataset is partly synthetic (per the Kaggle source description). The pipeline is the deliverable, not the conclusions drawn from the numbers.
 - `stg_worker_burnout` is currently a terminal node in the lineage — intentionally exposed but not yet consumed by any intermediate, kept available for future worker-level analyses.
-- The industry-name mismatch between `company_adoption` and `workforce_displacement` is handled via `LEFT JOIN` in `int_sector_risk`. A proper fix would be a seed-based industry mapping table — out of scope for the current iteration.
+- Industry and country labels differ between `company_adoption` and `workforce_displacement`. Two seeds (`sector_mapping`, `country_mapping`) align them. Three workforce sectors have no corporate equivalent, and Agriculture and Consulting have no workforce equivalent.
+- 2026 covers Q1-Q2 only in `workforce_displacement`: do not compare its yearly totals, or the composite score that uses them, with full years.
 
 ---
 
