@@ -130,8 +130,9 @@ def gate_prompt(meta, values):
     metrics = "\n".join(f"- {i['comment']}" for i in meta["metrics"].values())
     return f"""You decide whether a dataset can answer a question, often asked in casual French.
 
-The dataset only holds these figures, by year (2020 to 2026), country, region, income group and sector:
+The dataset only holds these figures:
 {metrics}
+Each figure can be broken down or filtered by year (2020 to 2026), country, world region, income group of the country, sector and risk tier.
 Sectors: {', '.join(values['industry_sector'])}
 
 First say in one short sentence what the person wants to know. Then pick a category:
@@ -144,6 +145,7 @@ Sharing a word with the dataset, such as risk, jobs or automation, is not enough
 Examples
 "Quel pays a le score de risque le plus bas ?" -> figure_in_data
 "Ça donne quoi l'adoption de l'IA en Asie depuis 2021 ?" -> figure_in_data
+"L'adoption de l'IA selon le niveau de revenu des pays ?" -> figure_in_data
 "Quel est le budget formation moyen par pays ?" -> figure_not_in_data
 "Quel est le risque à Lyon ?" -> figure_not_in_data
 "Faut-il automatiser notre service client ?" -> opinion_advice_or_cause
@@ -237,23 +239,82 @@ def semantic_source(metrics, dimensions, where):
     return "SEMANTIC_VIEW(" + " ".join(parts) + ")"
 
 
+FIRST_YEAR, LAST_YEAR = 2020, 2026
+SHARE_OF = {"survey_jobs_created": "avg_pct_new_roles", "survey_jobs_displaced": "avg_pct_displaced"}
+TIME_WORDS = r"20\d\d|ann[ée]e|par an\b|chaque an|[ée]vol|tendance|depuis|progress|au fil|historique"
+YEAR_OPS = [  # words just before a year
+    (r"(?:depuis|[àa] partir de|d[èe]s)\s+(?:l'ann[ée]e\s+)?$", ">="),
+    (r"apr[èe]s\s+$", ">"),
+    (r"avant\s+$", "<"),
+    (r"jusqu'(?:en|[àa])\s+$", "<="),
+]
+
+
+def named_years(question):
+    return sorted({int(y) for y in re.findall(r"\b(?:19|20)\d\d\b", question)})
+
+
 def repair_plan(plan, question=""):
-    """Fixes plans that are incomplete but unambiguous, so that the same rule always applies."""
-    plan = dict(plan, dimensions=list(plan["dimensions"]))
-    filters = plan.get("filters", [])
+    """Applies fixed rules to the model's plan, so that small slips do not change the answer."""
+    q = question.lower().replace("’", "'")
+    years = named_years(q)
+    dims = list(dict.fromkeys(plan["dimensions"]))
+    plan = dict(plan, dimensions=dims)
+
+    # Job counts only cover surveyed companies: use them only when a number of jobs is asked for.
+    if not re.search(r"combien|nombre", q):
+        plan["metrics"] = [SHARE_OF.get(m, m) for m in plan["metrics"]]
+
+    # Names cannot be "greater than": read it as an equality.
+    # Two equalities on the same dimension would match nothing: read them as a list.
+    filters, equal = [], {}
+    for f in plan.get("filters", []):
+        dim, op, val = f["dimension"], f["op"], f["value"]
+        if dim != "year" and op not in ("=", "!=", "in"):
+            op = "="
+        if op in ("=", "in"):
+            if dim not in equal:
+                equal[dim] = []
+                filters.append({"dimension": dim, "op": "in", "value": equal[dim]})
+            equal[dim] += [v for v in (val if isinstance(val, list) else [val]) if v not in equal[dim]]
+        else:
+            filters.append({"dimension": dim, "op": op, "value": val})
+    plan["filters"] = filters
+
+    # A year change needs two years. Without them, show the trend.
     if plan.get("calculation") == "year_change" and not (plan.get("from_year") and plan.get("to_year")):
-        named = sorted({int(y) for y in re.findall(r"\b20[12]\d\b", question)})
-        if len(named) == 2:
-            plan["from_year"], plan["to_year"] = named
-        else:  # no two years to compare: show the trend
+        if len(years) == 2:
+            plan["from_year"], plan["to_year"] = years
+        else:
             plan["calculation"] = "none"
-            if "year" not in plan["dimensions"]:
-                plan["dimensions"].append("year")
-    if plan.get("calculation") != "year_change":
-        for f in filters:  # comparing several values only makes sense if each one is shown
-            several = isinstance(f["value"], list) and len(f["value"]) > 1 and f["op"] in ("in", "=")
-            if several and f["dimension"] != "year" and not plan["dimensions"]:
-                plan["dimensions"].append(f["dimension"])
+            if "year" not in dims:
+                dims.append("year")
+    if plan.get("calculation") == "year_change":
+        return plan
+
+    # One year in the question but not in the plan: add it.
+    if len(years) == 1 and not any(f["dimension"] == "year" for f in filters):
+        before = q[: q.index(str(years[0]))]
+        op = next((o for pattern, o in YEAR_OPS if re.search(pattern, before)), "=")
+        filters.append({"dimension": "year", "op": op, "value": years[0]})
+    # No break down by year if the question does not talk about time.
+    if "year" in dims and not re.search(TIME_WORDS, q):
+        dims.remove("year")
+
+    # A count of sector-country pairs is always 1 when split by sector and country.
+    if plan["metrics"][:1] == ["sector_country_count"] and {"industry_sector", "country"} <= set(dims):
+        dims[:] = [d for d in dims if d not in ("industry_sector", "country")]
+
+    # Comparing named values: show every one of them.
+    for f in filters:
+        if f["dimension"] != "year" and f["op"] == "in" and len(f["value"]) > 1:
+            if not dims:
+                dims.append(f["dimension"])
+            if dims == [f["dimension"]] and plan.get("limit") and plan["limit"] < len(f["value"]):
+                plan["limit"] = None
+    # A full trend reads in chronological order.
+    if dims == ["year"] and not plan.get("limit"):
+        plan["sort"] = "none"
     return plan
 
 
@@ -332,6 +393,9 @@ def answer(question, run, mode="semantic", ctx=None, ask=ask_ollama):
     ctx = ctx or build_context(run, mode)
     try:
         if mode == "semantic":
+            if any(not FIRST_YEAR <= y <= LAST_YEAR for y in named_years(question)):
+                out["gate"], out["refused"] = {"category": "year_not_in_data"}, True
+                return out
             out["gate"] = ask(ctx["gate"], question, GATE_SCHEMA)
             if out["gate"]["category"] != "figure_in_data":
                 out["refused"] = True
